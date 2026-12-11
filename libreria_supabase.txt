@@ -1,0 +1,162 @@
+-- ============================================================
+-- BASE DE DATOS: VENTA DE LIBROS (PostgreSQL / Supabase)
+-- Tablas: categoria, libro, cliente, venta, detalle_venta
+-- Como usarlo: en Supabase abre "SQL Editor" > "New query",
+-- pega cada PARTE por separado y presiona "Run".
+-- ============================================================
+
+
+-- ============================================================
+-- PARTE 1: CREAR TABLAS
+-- (puedes ejecutarla varias veces: borra y vuelve a crear)
+-- ============================================================
+
+DROP TABLE IF EXISTS detalle_venta CASCADE;
+DROP TABLE IF EXISTS venta CASCADE;
+DROP TABLE IF EXISTS cliente CASCADE;
+DROP TABLE IF EXISTS libro CASCADE;
+DROP TABLE IF EXISTS categoria CASCADE;
+
+CREATE TABLE categoria (
+    id      INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    nombre  VARCHAR(50) NOT NULL UNIQUE
+);
+
+CREATE TABLE libro (
+    id                INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    titulo            VARCHAR(120) NOT NULL,
+    autor             VARCHAR(100) NOT NULL,
+    editorial         VARCHAR(80),
+    anio_publicacion  INTEGER,
+    precio            NUMERIC(8,2) NOT NULL CHECK (precio > 0),
+    stock             INTEGER NOT NULL DEFAULT 0 CHECK (stock >= 0),
+    categoria_id      INTEGER NOT NULL REFERENCES categoria(id)
+);
+
+CREATE TABLE cliente (
+    id        INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    nombre    VARCHAR(100) NOT NULL,
+    correo    VARCHAR(100) NOT NULL UNIQUE,
+    telefono  VARCHAR(20)
+);
+
+CREATE TABLE venta (
+    id          INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    fecha       DATE NOT NULL DEFAULT CURRENT_DATE,
+    total       NUMERIC(10,2) NOT NULL DEFAULT 0 CHECK (total >= 0),
+    cliente_id  INTEGER NOT NULL REFERENCES cliente(id)
+);
+
+CREATE TABLE detalle_venta (
+    id               INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    cantidad         INTEGER NOT NULL CHECK (cantidad > 0),
+    precio_unitario  NUMERIC(8,2) NOT NULL CHECK (precio_unitario > 0),
+    venta_id         INTEGER NOT NULL REFERENCES venta(id) ON DELETE CASCADE,
+    libro_id         INTEGER NOT NULL REFERENCES libro(id)
+);
+
+
+-- ============================================================
+-- PARTE 2: DATOS DE EJEMPLO
+-- (ejecutar DESPUES de la parte 1, y una sola vez)
+-- ============================================================
+
+INSERT INTO categoria (nombre) VALUES
+    ('Novela'),      -- id 1
+    ('Ciencia'),     -- id 2
+    ('Negocios'),    -- id 3
+    ('Infantil');    -- id 4
+
+INSERT INTO libro (titulo, autor, editorial, anio_publicacion, precio, stock, categoria_id) VALUES
+    ('Cien años de soledad',        'Gabriel García Márquez',     'Sudamericana', 1967, 59.90, 15, 1),  -- id 1
+    ('La ciudad y los perros',      'Mario Vargas Llosa',         'Seix Barral',  1963, 49.90, 10, 1),  -- id 2
+    ('Los ríos profundos',          'José María Arguedas',        'Losada',       1958, 39.90,  8, 1),  -- id 3
+    ('Breve historia del tiempo',   'Stephen Hawking',            'Crítica',      1988, 54.50, 12, 2),  -- id 4
+    ('Cosmos',                      'Carl Sagan',                 'Planeta',      1980, 62.00,  7, 2),  -- id 5
+    ('Padre rico, padre pobre',     'Robert Kiyosaki',            'Aguilar',      1997, 45.00, 20, 3),  -- id 6
+    ('El principito',               'Antoine de Saint-Exupéry',   'Salamandra',   1943, 29.90, 25, 4),  -- id 7
+    ('Don Quijote de la Mancha',    'Miguel de Cervantes',        'Alfaguara',    1605, 79.90,  5, 1);  -- id 8
+
+INSERT INTO cliente (nombre, correo, telefono) VALUES
+    ('María Torres',  'maria.torres@correo.com',  '987654321'),  -- id 1
+    ('Luis Ramírez',  'luis.ramirez@correo.com',  '976543210'),  -- id 2
+    ('Ana Quispe',    'ana.quispe@correo.com',    '965432109');  -- id 3
+
+INSERT INTO venta (fecha, total, cliente_id) VALUES
+    ('2026-12-01', 149.70, 1),  -- id 1
+    ('2026-12-05', 144.50, 2),  -- id 2
+    ('2026-12-09', 191.60, 3);  -- id 3
+
+INSERT INTO detalle_venta (cantidad, precio_unitario, venta_id, libro_id) VALUES
+    -- Venta 1: 2 x Cien años de soledad + 1 x El principito = 149.70
+    (2, 59.90, 1, 1),
+    (1, 29.90, 1, 7),
+    -- Venta 2: 1 x Breve historia del tiempo + 2 x Padre rico, padre pobre = 144.50
+    (1, 54.50, 2, 4),
+    (2, 45.00, 2, 6),
+    -- Venta 3: 1 x Los ríos profundos + 1 x Cosmos + 3 x El principito = 191.60
+    (1, 39.90, 3, 3),
+    (1, 62.00, 3, 5),
+    (3, 29.90, 3, 7);
+
+
+-- ============================================================
+-- PARTE 3: CONSULTAS DE PRUEBA
+-- (ejecuta una por una para comprobar que todo funciona)
+-- ============================================================
+
+-- 3.1 Contar registros de cada tabla
+-- Esperado: categoria 4, libro 8, cliente 3, venta 3, detalle_venta 7
+SELECT 'categoria' AS tabla, COUNT(*) AS registros FROM categoria
+UNION ALL SELECT 'libro', COUNT(*) FROM libro
+UNION ALL SELECT 'cliente', COUNT(*) FROM cliente
+UNION ALL SELECT 'venta', COUNT(*) FROM venta
+UNION ALL SELECT 'detalle_venta', COUNT(*) FROM detalle_venta;
+
+-- 3.2 Libros con su categoria
+SELECT l.id, l.titulo, l.autor, c.nombre AS categoria, l.precio, l.stock
+FROM libro l
+JOIN categoria c ON c.id = l.categoria_id
+ORDER BY c.nombre, l.titulo;
+
+-- 3.3 Ventas con el nombre del cliente
+SELECT v.id AS venta, v.fecha, c.nombre AS cliente, v.total
+FROM venta v
+JOIN cliente c ON c.id = v.cliente_id
+ORDER BY v.fecha;
+
+-- 3.4 Detalle completo de cada venta
+SELECT v.id AS venta, c.nombre AS cliente, l.titulo,
+       d.cantidad, d.precio_unitario,
+       d.cantidad * d.precio_unitario AS subtotal
+FROM detalle_venta d
+JOIN venta v   ON v.id = d.venta_id
+JOIN cliente c ON c.id = v.cliente_id
+JOIN libro l   ON l.id = d.libro_id
+ORDER BY v.id, l.titulo;
+
+-- 3.5 Total vendido por categoria
+SELECT c.nombre AS categoria,
+       SUM(d.cantidad) AS unidades,
+       SUM(d.cantidad * d.precio_unitario) AS monto
+FROM detalle_venta d
+JOIN libro l      ON l.id = d.libro_id
+JOIN categoria c  ON c.id = l.categoria_id
+GROUP BY c.nombre
+ORDER BY monto DESC;
+
+-- 3.6 Libros con stock bajo (menos de 10 unidades)
+SELECT titulo, autor, stock
+FROM libro
+WHERE stock < 10
+ORDER BY stock;
+
+-- 3.7 Verificar que el total de cada venta coincide con la suma de su detalle
+-- Esperado: la columna "coincide" debe salir en true para las 3 ventas
+SELECT v.id AS venta, v.total,
+       SUM(d.cantidad * d.precio_unitario) AS suma_detalle,
+       v.total = SUM(d.cantidad * d.precio_unitario) AS coincide
+FROM venta v
+JOIN detalle_venta d ON d.venta_id = v.id
+GROUP BY v.id, v.total
+ORDER BY v.id;
