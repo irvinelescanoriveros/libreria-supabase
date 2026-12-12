@@ -4,128 +4,229 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Librería - Ver, vender, agregar e historial</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%F0%9F%93%9A%3C/text%3E%3C/svg%3E">
 <style>
   :root {
-    --fondo: #f5f6f8;
-    --tarjeta: #ffffff;
-    --texto: #1f2933;
-    --suave: #6b7280;
-    --borde: #e3e6ea;
-    --acento: #2f6f4f;
-    --acento-claro: #e6f2ec;
+    --fondo: #f6f1e9;
+    --tarjeta: #fffdf9;
+    --texto: #2b2a27;
+    --suave: #7a746a;
+    --borde: #e7dfd2;
+    --acento: #1f5c45;
+    --acento-oscuro: #164536;
+    --acento-claro: #e4efe8;
+    --dorado: #b8863b;
     --error: #b42318;
     --error-fondo: #fef3f2;
     --ok: #067647;
     --ok-fondo: #ecfdf3;
-    --edicion: #fff7e6;
-    --edicion-borde: #f5c26b;
+    --edicion: #fff6e3;
+    --edicion-borde: #e9b95c;
+    --sombra: 0 1px 2px rgba(43,42,39,.06), 0 6px 18px rgba(43,42,39,.06);
+    --serif: Georgia, "Times New Roman", serif;
   }
   * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
   body {
     margin: 0;
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     background: var(--fondo);
     color: var(--texto);
+    line-height: 1.45;
   }
-  header { background: var(--acento); color: #fff; padding: 20px 16px; }
-  header h1 { margin: 0 0 4px; font-size: 1.4rem; }
-  header p { margin: 0; font-size: 0.9rem; opacity: 0.9; }
-  main { max-width: 1000px; margin: 0 auto; padding: 16px; }
-  footer { text-align: center; color: var(--suave); font-size: 0.8rem; padding: 16px; }
 
-  .menu { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
-  .menu button, .tabs button {
-    border: 1px solid var(--borde);
-    background: var(--tarjeta);
-    color: var(--texto);
-    padding: 9px 16px;
-    border-radius: 999px;
-    font-size: 0.95rem;
-    cursor: pointer;
+  /* ---------- Cabecera ---------- */
+  header {
+    background: linear-gradient(135deg, var(--acento-oscuro) 0%, var(--acento) 55%, #2f7a5b 100%);
+    color: #fff;
+    padding: 28px 16px 52px;
+    position: relative;
+    overflow: hidden;
   }
-  .menu button.activa, .tabs button.activa {
-    background: var(--acento); border-color: var(--acento); color: #fff;
+  header::after {
+    content: "";
+    position: absolute; right: -60px; top: -60px;
+    width: 220px; height: 220px; border-radius: 50%;
+    background: rgba(255,255,255,.07);
   }
+  header .contenido { max-width: 1000px; margin: 0 auto; position: relative; z-index: 1; }
+  header h1 { margin: 0 0 6px; font-family: var(--serif); font-size: 1.9rem; letter-spacing: .2px; }
+  header p { margin: 0; font-size: .95rem; opacity: .88; }
+  header .sello {
+    display: inline-block; margin-top: 12px; font-size: .78rem;
+    background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.25);
+    padding: 3px 10px; border-radius: 999px;
+  }
+
+  main { max-width: 1000px; margin: -30px auto 0; padding: 0 16px 16px; position: relative; z-index: 2; }
+  footer { text-align: center; color: var(--suave); font-size: .8rem; padding: 18px 16px 26px; }
+
+  /* ---------- Menu ---------- */
+  .menu {
+    display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap;
+    background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 16px;
+    padding: 8px; box-shadow: var(--sombra);
+    position: sticky; top: 8px; z-index: 10;
+  }
+  .menu button {
+    flex: 1 1 auto;
+    border: none; background: transparent; color: var(--texto);
+    padding: 11px 16px; border-radius: 11px; font-size: .95rem; font-weight: 500;
+    cursor: pointer; transition: background .15s, color .15s, box-shadow .15s;
+  }
+  .menu button:hover { background: var(--acento-claro); }
+  .menu button.activa {
+    background: var(--acento); color: #fff;
+    box-shadow: 0 3px 10px rgba(31,92,69,.35);
+  }
+
   .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-  .tabs button { padding: 7px 13px; font-size: 0.88rem; }
+  .tabs button {
+    border: 1px solid var(--borde); background: var(--tarjeta); color: var(--texto);
+    padding: 7px 14px; border-radius: 999px; font-size: .88rem; cursor: pointer;
+    transition: background .15s, border-color .15s;
+  }
+  .tabs button:hover { border-color: var(--acento); }
+  .tabs button.activa { background: var(--acento); border-color: var(--acento); color: #fff; }
 
   .seccion { display: none; }
-  .seccion.visible { display: block; }
+  .seccion.visible { display: block; animation: aparecer .25s ease; }
+  @keyframes aparecer { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
+  /* ---------- Tarjetas ---------- */
   .tarjeta {
     background: var(--tarjeta);
     border: 1px solid var(--borde);
-    border-radius: 10px;
-    padding: 14px;
-    margin-bottom: 16px;
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 18px;
+    box-shadow: var(--sombra);
   }
+  .tarjeta { scroll-margin-top: 84px; }
   .tarjeta.editando { background: var(--edicion); border-color: var(--edicion-borde); }
-  .tarjeta h2 { margin: 0 0 4px; font-size: 1.1rem; }
-  .tarjeta h3 { margin: 16px 0 6px; font-size: 1rem; }
-  .info { color: var(--suave); font-size: 0.85rem; margin: 0 0 12px; }
+  .tarjeta h2 {
+    margin: 0 0 4px; font-family: var(--serif); font-size: 1.3rem; color: var(--acento-oscuro);
+  }
+  .tarjeta.editando h2 { color: #8a5a00; }
+  .tarjeta h3 {
+    margin: 24px 0 4px; padding-top: 18px; border-top: 1px dashed var(--borde);
+    font-family: var(--serif); font-size: 1.1rem; color: var(--acento-oscuro);
+  }
+  .info { color: var(--suave); font-size: .86rem; margin: 0 0 14px; }
 
-  .scroll { overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--borde); white-space: nowrap; }
-  th { background: var(--acento-claro); color: var(--acento); font-weight: 600; }
-  td.num, th.num { text-align: right; }
+  /* ---------- Tablas ---------- */
+  .scroll { overflow-x: auto; border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--borde); white-space: nowrap; }
+  th {
+    background: var(--acento-claro); color: var(--acento-oscuro);
+    font-weight: 600; font-size: .76rem; text-transform: uppercase; letter-spacing: .5px;
+  }
+  tbody tr:nth-child(even) td { background: #fbf8f2; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   tr.clic { cursor: pointer; }
-  tr.clic:hover td { background: #f0f7f3; }
-  tr.seleccionada td { background: var(--edicion); }
+  tr.clic:hover td { background: #eaf3ed; }
+  tr.seleccionada td { background: var(--edicion) !important; box-shadow: inset 0 0 0 9999px rgba(233,185,92,.08); }
+  tr.seleccionada td:first-child { box-shadow: inset 4px 0 0 var(--edicion-borde); }
 
-  .estado { padding: 14px; color: var(--suave); }
-  .msg { padding: 10px 12px; border-radius: 8px; margin-top: 12px; font-size: 0.9rem; display: none; }
-  .msg.visible { display: block; }
+  td.stock-bajo { color: #b54708; font-weight: 700; }
+  td.stock-agotado { color: var(--error); font-weight: 700; }
+
+  .estado { padding: 22px; color: var(--suave); text-align: center; }
+
+  /* ---------- Mensajes ---------- */
+  .msg { padding: 11px 14px; border-radius: 10px; margin-top: 14px; font-size: .9rem; display: none; }
+  .msg.visible { display: block; animation: aparecer .2s ease; }
   .msg.ok { color: var(--ok); background: var(--ok-fondo); border: 1px solid #abefc6; }
   .msg.error { color: var(--error); background: var(--error-fondo); border: 1px solid #fecdca; }
 
-  .fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 12px; }
-  label { display: block; font-size: 0.82rem; color: var(--suave); margin-bottom: 4px; }
+  /* ---------- Formularios ---------- */
+  .fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 14px; }
+  label { display: block; font-size: .8rem; font-weight: 600; color: var(--suave); margin-bottom: 5px; }
   input, select {
-    width: 100%; padding: 9px 10px; font-size: 0.95rem;
-    border: 1px solid var(--borde); border-radius: 8px; background: #fff; color: var(--texto);
+    width: 100%; padding: 10px 12px; font-size: .95rem; font-family: inherit;
+    border: 1px solid var(--borde); border-radius: 10px; background: #fff; color: var(--texto);
+    transition: border-color .15s, box-shadow .15s;
   }
-  input:focus, select:focus { outline: 2px solid var(--acento-claro); border-color: var(--acento); }
-  .acciones { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 4px; }
+  input:focus, select:focus {
+    outline: none; border-color: var(--acento); box-shadow: 0 0 0 3px rgba(31,92,69,.15);
+  }
+  .acciones { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
+
   button.principal {
-    background: var(--acento); color: #fff; border: none; border-radius: 8px;
-    padding: 10px 18px; font-size: 0.95rem; cursor: pointer;
+    background: linear-gradient(180deg, #2a7556, var(--acento)); color: #fff;
+    border: none; border-radius: 10px; padding: 11px 20px;
+    font-size: .95rem; font-weight: 600; cursor: pointer;
+    box-shadow: 0 3px 10px rgba(31,92,69,.28);
+    transition: transform .1s, box-shadow .15s;
   }
-  button.principal:disabled { opacity: 0.5; cursor: not-allowed; }
+  button.principal:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 5px 14px rgba(31,92,69,.35); }
+  button.principal:active:not(:disabled) { transform: translateY(0); }
+  button.principal:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
   button.secundario {
     background: #fff; color: var(--acento); border: 1px solid var(--acento);
-    border-radius: 8px; padding: 9px 16px; font-size: 0.95rem; cursor: pointer;
+    border-radius: 10px; padding: 10px 18px; font-size: .95rem; font-weight: 500; cursor: pointer;
+    transition: background .15s;
   }
+  button.secundario:hover { background: var(--acento-claro); }
   button.quitar, button.enlace {
-    background: none; border: none; cursor: pointer; font-size: 0.85rem;
+    background: none; border: none; cursor: pointer; font-size: .85rem; font-weight: 500;
   }
   button.quitar { color: var(--error); }
   button.enlace { color: var(--acento); text-decoration: underline; }
-  .total { font-size: 1.15rem; font-weight: 600; }
-  .total-fila { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; flex-wrap: wrap; gap: 10px; }
 
-  .resumen { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
-  .resumen div { background: var(--acento-claro); color: var(--acento); border-radius: 8px; padding: 8px 14px; font-size: 0.9rem; }
-  .resumen strong { font-size: 1.05rem; }
-  tr.detalle td { background: #fafbfc; padding: 0 10px 10px 30px; border-bottom: 1px solid var(--borde); }
-  tr.detalle table { margin-top: 6px; font-size: 0.85rem; }
+  /* ---------- Carrito ---------- */
+  .total { font-family: var(--serif); font-size: 1.5rem; font-weight: 700; color: var(--acento-oscuro); }
+  .total-fila {
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+    margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--borde);
+  }
+
+  /* ---------- Historial ---------- */
+  .resumen { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  .resumen div {
+    flex: 1 1 180px; display: flex; flex-direction: column; gap: 2px;
+    background: var(--acento-claro); color: var(--acento-oscuro);
+    border-radius: 12px; padding: 12px 16px; font-size: .82rem; font-weight: 500;
+  }
+  .resumen strong { font-family: var(--serif); font-size: 1.5rem; }
+  tr.detalle td { background: #f9f6ef !important; padding: 4px 12px 14px 34px; }
+  tr.detalle table { margin-top: 6px; font-size: .85rem; }
+  tr.detalle th { background: #efe8da; color: var(--suave); }
   .verificado { color: var(--ok); font-weight: 600; }
   .alerta { color: var(--error); font-weight: 600; }
+
+  /* ---------- Celular ---------- */
+  @media (max-width: 600px) {
+    header { padding: 22px 14px 46px; }
+    header h1 { font-size: 1.5rem; }
+    .tarjeta { padding: 15px; border-radius: 14px; }
+    .menu { gap: 4px; padding: 6px; }
+    .menu button { padding: 10px 6px; font-size: .82rem; }
+    th, td { padding: 8px 7px; font-size: .8rem; }
+    th { font-size: .68rem; }
+    #h-tabla > table > tbody > tr:not(.detalle) > td { white-space: normal; }
+    tr.detalle td { padding-left: 10px; }
+    .total { font-size: 1.3rem; }
+  }
 </style>
 </head>
 <body>
 
 <header>
-  <h1>Librería · Venta de libros</h1>
-  <p>Base PostgreSQL en Supabase · ver datos, vender, agregar e historial</p>
+  <div class="contenido">
+    <h1>📚 Librería · Venta de libros</h1>
+    <p>Consulta el catálogo, registra ventas y administra libros y clientes.</p>
+    <span class="sello">PostgreSQL · Supabase</span>
+  </div>
 </header>
 
 <main>
   <div class="menu">
-    <button data-sec="datos" class="activa">Ver datos</button>
-    <button data-sec="vender">Vender</button>
-    <button data-sec="agregar">Agregar</button>
-    <button data-sec="historial">Historial</button>
+    <button data-sec="datos" class="activa">📖 Ver datos</button>
+    <button data-sec="vender">🛒 Vender</button>
+    <button data-sec="agregar">✏️ Agregar</button>
+    <button data-sec="historial">🧾 Historial</button>
   </div>
 
   <!-- ===================== VER DATOS ===================== -->
@@ -330,11 +431,12 @@
         }
         tr.addEventListener("click", () => opciones.alClic(f));
       }
-      columnas.forEach(([, obtener, num]) => {
+      columnas.forEach(([, obtener, num, extra]) => {
         const td = document.createElement("td");
         const v = obtener(f);
         td.textContent = (v === null || v === undefined) ? "" : v;
         if (num) td.className = "num";
+        if (extra) { const c = extra(f); if (c) td.className = (td.className ? td.className + " " : "") + c; }
         tr.appendChild(td);
       });
       tb.appendChild(tr);
@@ -374,7 +476,7 @@
         ["Año", (r) => r.anio_publicacion, true],
         ["Categoría", (r) => r.categoria ? r.categoria.nombre : ""],
         ["Precio", (r) => soles(r.precio), true],
-        ["Stock", (r) => r.stock, true]
+        ["Stock", (r) => r.stock, true, (r) => r.stock === 0 ? "stock-agotado" : (r.stock <= 5 ? "stock-bajo" : "")]
       ]
     },
     categoria: {
@@ -674,7 +776,7 @@
       ["Autor", (r) => r.autor],
       ["Categoría", (r) => r.categoria ? r.categoria.nombre : ""],
       ["Precio", (r) => soles(r.precio), true],
-      ["Stock", (r) => r.stock, true]
+      ["Stock", (r) => r.stock, true, (r) => r.stock === 0 ? "stock-agotado" : (r.stock <= 5 ? "stock-bajo" : "")]
     ], libros, { alClic: editarLibro, seleccionId: editandoLibroId === null ? undefined : editandoLibroId });
   }
 
@@ -834,7 +936,7 @@
       ["Monto total vendido", soles(sumaTotal)]
     ].forEach(([etq, val]) => {
       const d = document.createElement("div");
-      d.appendChild(document.createTextNode(etq + ": "));
+      d.appendChild(document.createTextNode(etq));
       const s = document.createElement("strong");
       s.textContent = val;
       d.appendChild(s);
