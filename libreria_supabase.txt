@@ -1,14 +1,11 @@
 -- ============================================================
 -- BASE DE DATOS: VENTA DE LIBROS (PostgreSQL / Supabase)
 -- Tablas: categoria, libro, cliente, venta, detalle_venta
--- Como usarlo: en Supabase abre "SQL Editor" > "New query",
--- pega cada PARTE por separado y presiona "Run".
 -- ============================================================
 
 
 -- ============================================================
 -- PARTE 1: CREAR TABLAS
--- (puedes ejecutarla varias veces: borra y vuelve a crear)
 -- ============================================================
 
 DROP TABLE IF EXISTS detalle_venta CASCADE;
@@ -58,7 +55,6 @@ CREATE TABLE detalle_venta (
 
 -- ============================================================
 -- PARTE 2: DATOS DE EJEMPLO
--- (ejecutar DESPUES de la parte 1, y una sola vez)
 -- ============================================================
 
 INSERT INTO categoria (nombre) VALUES
@@ -102,7 +98,6 @@ INSERT INTO detalle_venta (cantidad, precio_unitario, venta_id, libro_id) VALUES
 
 -- ============================================================
 -- PARTE 3: CONSULTAS DE PRUEBA
--- (ejecuta una por una para comprobar que todo funciona)
 -- ============================================================
 
 -- 3.1 Contar registros de cada tabla
