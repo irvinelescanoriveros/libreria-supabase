@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Librería - Ver, vender y agregar</title>
+<style>
+  :root {
+    --fondo: #f5f6f8;
+    --tarjeta: #ffffff;
+    --texto: #1f2933;
+    --suave: #6b7280;
+    --borde: #e3e6ea;
+    --acento: #2f6f4f;
+    --acento-claro: #e6f2ec;
+    --error: #b42318;
+    --error-fondo: #fef3f2;
+    --ok: #067647;
+    --ok-fondo: #ecfdf3;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--fondo);
+    color: var(--texto);
+  }
+  header { background: var(--acento); color: #fff; padding: 20px 16px; }
+  header h1 { margin: 0 0 4px; font-size: 1.4rem; }
+  header p { margin: 0; font-size: 0.9rem; opacity: 0.9; }
+  main { max-width: 1000px; margin: 0 auto; padding: 16px; }
+  footer { text-align: center; color: var(--suave); font-size: 0.8rem; padding: 16px; }
+
+  .menu { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .menu button, .tabs button {
+    border: 1px solid var(--borde);
+    background: var(--tarjeta);
+    color: var(--texto);
+    padding: 9px 16px;
+    border-radius: 999px;
+    font-size: 0.95rem;
+    cursor: pointer;
+  }
+  .menu button.activa, .tabs button.activa {
+    background: var(--acento); border-color: var(--acento); color: #fff;
+  }
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .tabs button { padding: 7px 13px; font-size: 0.88rem; }
+
+  .seccion { display: none; }
+  .seccion.visible { display: block; }
+
+  .tarjeta {
+    background: var(--tarjeta);
+    border: 1px solid var(--borde);
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 16px;
+  }
+  .tarjeta h2 { margin: 0 0 4px; font-size: 1.1rem; }
+  .info { color: var(--suave); font-size: 0.85rem; margin: 0 0 12px; }
+
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--borde); white-space: nowrap; }
+  th { background: var(--acento-claro); color: var(--acento); font-weight: 600; }
+  td.num, th.num { text-align: right; }
+
+  .estado { padding: 14px; color: var(--suave); }
+  .msg { padding: 10px 12px; border-radius: 8px; margin-top: 12px; font-size: 0.9rem; display: none; }
+  .msg.visible { display: block; }
+  .msg.ok { color: var(--ok); background: var(--ok-fondo); border: 1px solid #abefc6; }
+  .msg.error { color: var(--error); background: var(--error-fondo); border: 1px solid #fecdca; }
+
+  .fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 12px; }
+  label { display: block; font-size: 0.82rem; color: var(--suave); margin-bottom: 4px; }
+  input, select {
+    width: 100%; padding: 9px 10px; font-size: 0.95rem;
+    border: 1px solid var(--borde); border-radius: 8px; background: #fff; color: var(--texto);
+  }
+  input:focus, select:focus { outline: 2px solid var(--acento-claro); border-color: var(--acento); }
+  .acciones { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 4px; }
+  button.principal {
+    background: var(--acento); color: #fff; border: none; border-radius: 8px;
+    padding: 10px 18px; font-size: 0.95rem; cursor: pointer;
+  }
+  button.principal:disabled { opacity: 0.5; cursor: not-allowed; }
+  button.secundario {
+    background: #fff; color: var(--acento); border: 1px solid var(--acento);
+    border-radius: 8px; padding: 9px 16px; font-size: 0.95rem; cursor: pointer;
+  }
+  button.quitar {
+    background: none; border: none; color: var(--error); cursor: pointer; font-size: 0.85rem;
+  }
+  .total { font-size: 1.15rem; font-weight: 600; }
+  .total-fila { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; flex-wrap: wrap; gap: 10px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Librería · Venta de libros</h1>
+  <p>Base PostgreSQL en Supabase · ver datos, vender y agregar</p>
+</header>
+
+<main>
+  <div class="menu">
+    <button data-sec="datos" class="activa">Ver datos</button>
+    <button data-sec="vender">Vender</button>
+    <button data-sec="agregar">Agregar</button>
+  </div>
+
+  <!-- ===================== VER DATOS ===================== -->
+  <section id="sec-datos" class="seccion visible">
+    <div class="tabs" id="tabs"></div>
+    <div class="tarjeta">
+      <h2 id="titulo"></h2>
+      <p class="info" id="info"></p>
+      <div class="scroll" id="contenido"></div>
+    </div>
+  </section>
+
+  <!-- ===================== VENDER ===================== -->
+  <section id="sec-vender" class="seccion">
+    <div class="tarjeta">
+      <h2>Nueva venta</h2>
+      <p class="info">Elige el cliente, añade libros al carrito y registra la venta. El stock se descuenta solo.</p>
+
+      <div class="fila">
+        <div>
+          <label for="v-cliente">Cliente</label>
+          <select id="v-cliente"></select>
+        </div>
+      </div>
+
+      <div class="fila">
+        <div>
+          <label for="v-libro">Libro</label>
+          <select id="v-libro"></select>
+        </div>
+        <div>
+          <label for="v-cantidad">Cantidad</label>
+          <input id="v-cantidad" type="number" min="1" step="1" value="1">
+        </div>
+      </div>
+      <div class="acciones">
+        <button class="secundario" id="v-anadir" type="button">Añadir al carrito</button>
+      </div>
+      <div class="msg" id="v-msg-carrito"></div>
+    </div>
+
+    <div class="tarjeta">
+      <h2>Carrito</h2>
+      <div class="scroll" id="v-carrito"></div>
+      <div class="total-fila">
+        <div class="total" id="v-total">Total: S/ 0.00</div>
+        <div class="acciones">
+          <button class="secundario" id="v-vaciar" type="button">Vaciar</button>
+          <button class="principal" id="v-registrar" type="button">Registrar venta</button>
+        </div>
+      </div>
+      <div class="msg" id="v-msg"></div>
+    </div>
+  </section>
+
+  <!-- ===================== AGREGAR ===================== -->
+  <section id="sec-agregar" class="seccion">
+    <div class="tarjeta">
+      <h2>Agregar libro</h2>
+      <p class="info">El libro nuevo aparece en Ver datos y queda disponible para vender.</p>
+      <form id="form-libro" autocomplete="off">
+        <div class="fila">
+          <div><label for="l-titulo">Título *</label><input id="l-titulo" required></div>
+          <div><label for="l-autor">Autor *</label><input id="l-autor" required></div>
+          <div><label for="l-editorial">Editorial</label><input id="l-editorial"></div>
+        </div>
+        <div class="fila">
+          <div><label for="l-anio">Año de publicación</label><input id="l-anio" type="number" min="1000" max="2100" step="1"></div>
+          <div><label for="l-precio">Precio (S/) *</label><input id="l-precio" type="number" min="0.01" step="0.01" required></div>
+          <div><label for="l-stock">Stock inicial *</label><input id="l-stock" type="number" min="0" step="1" value="0" required></div>
+          <div><label for="l-categoria">Categoría *</label><select id="l-categoria" required></select></div>
+        </div>
+        <div class="acciones"><button class="principal" type="submit">Guardar libro</button></div>
+        <div class="msg" id="l-msg"></div>
+      </form>
+    </div>
+
+    <div class="tarjeta">
+      <h2>Agregar cliente</h2>
+      <p class="info">El cliente nuevo aparece en la lista de Vender.</p>
+      <form id="form-cliente" autocomplete="off">
+        <div class="fila">
+          <div><label for="c-nombre">Nombre *</label><input id="c-nombre" required></div>
+          <div><label for="c-correo">Correo *</label><input id="c-correo" type="email" required></div>
+          <div><label for="c-telefono">Teléfono</label><input id="c-telefono"></div>
+        </div>
+        <div class="acciones"><button class="principal" type="submit">Guardar cliente</button></div>
+        <div class="msg" id="c-msg"></div>
+      </form>
+    </div>
+  </section>
+</main>
+
+<footer>Proyecto de base de datos · las escrituras pasan por funciones validadas en la base</footer>
+
+<script>
+  // ============================================================
+  // CONFIGURACION (solo la clave PUBLICA; nunca la secreta)
+  // ============================================================
+  const SUPABASE_URL = "https://qbunhczarphcpuwxafmu.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_ckkmRazkCD0Zbbz4wy_I-Q_-M_qsYNB";
+
+  const $ = (id) => document.getElementById(id);
+  const soles = (n) => "S/ " + Number(n).toFixed(2);
+
+  // ---------- Acceso a Supabase ----------
+  async function leer(consulta) {
+    const r = await fetch(SUPABASE_URL + "/rest/v1/" + consulta, {
+      headers: { "apikey": SUPABASE_KEY }
+    });
+    if (!r.ok) throw new Error("Error " + r.status + " al leer los datos.");
+    return r.json();
+  }
+
+  async function llamar(funcion, parametros) {
+    const r = await fetch(SUPABASE_URL + "/rest/v1/rpc/" + funcion, {
+      method: "POST",
+      headers: { "apikey": SUPABASE_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify(parametros)
+    });
+    let cuerpo = null;
+    try { cuerpo = await r.json(); } catch (e) { /* sin cuerpo */ }
+    if (!r.ok) {
+      const texto = cuerpo && cuerpo.message ? cuerpo.message : ("Error " + r.status);
+      throw new Error(texto);
+    }
+    return cuerpo;
+  }
+
+  function mostrarMsg(id, texto, tipo) {
+    const el = $(id);
+    el.textContent = texto;
+    el.className = "msg visible " + tipo;
+  }
+  function ocultarMsg(id) { $(id).className = "msg"; }
+
+  function configurado() {
+    return !(SUPABASE_URL.startsWith("PEGA_AQUI") || SUPABASE_KEY.startsWith("PEGA_AQUI"));
+  }
+
+  // ---------- Menu principal ----------
+  document.querySelectorAll(".menu button").forEach((b) => {
+    b.addEventListener("click", () => {
+      document.querySelectorAll(".menu button").forEach((x) => x.classList.toggle("activa", x === b));
+      document.querySelectorAll(".seccion").forEach((s) => {
+        s.classList.toggle("visible", s.id === "sec-" + b.dataset.sec);
+      });
+      if (b.dataset.sec === "datos") cargarTabla(tablaActual);
+      if (b.dataset.sec === "vender") { cargarListas().then(pintarListasVenta); }
+      if (b.dataset.sec === "agregar") { cargarListas().then(pintarCategorias); }
+    });
+  });
+
+  // ============================================================
+  // VER DATOS
+  // ============================================================
+  const TABLAS = {
+    libro: {
+      etiqueta: "Libros",
+      info: "Catálogo de libros con su categoría, precio y stock.",
+      consulta: "libro?select=id,titulo,autor,editorial,anio_publicacion,precio,stock,categoria(nombre)&order=id",
+      columnas: [
+        ["ID", (r) => r.id, true],
+        ["Título", (r) => r.titulo],
+        ["Autor", (r) => r.autor],
+        ["Editorial", (r) => r.editorial],
+        ["Año", (r) => r.anio_publicacion, true],
+        ["Categoría", (r) => r.categoria ? r.categoria.nombre : ""],
+        ["Precio", (r) => soles(r.precio), true],
+        ["Stock", (r) => r.stock, true]
+      ]
+    },
+    categoria: {
+      etiqueta: "Categorías",
+      info: "Clasificación de los libros.",
+      consulta: "categoria?select=id,nombre&order=id",
+      columnas: [["ID", (r) => r.id, true], ["Nombre", (r) => r.nombre]]
+    },
+    cliente: {
+      etiqueta: "Clientes",
+      info: "Personas que compran en la librería.",
+      consulta: "cliente?select=id,nombre,correo,telefono&order=id",
+      columnas: [
+        ["ID", (r) => r.id, true],
+        ["Nombre", (r) => r.nombre],
+        ["Correo", (r) => r.correo],
+        ["Teléfono", (r) => r.telefono]
+      ]
+    },
+    venta: {
+      etiqueta: "Ventas",
+      info: "Cabecera de cada venta con su cliente y total.",
+      consulta: "venta?select=id,fecha,total,cliente(nombre)&order=id",
+      columnas: [
+        ["ID", (r) => r.id, true],
+        ["Fecha", (r) => r.fecha],
+        ["Cliente", (r) => r.cliente ? r.cliente.nombre : ""],
+        ["Total", (r) => soles(r.total), true]
+      ]
+    },
+    detalle_venta: {
+      etiqueta: "Detalle de ventas",
+      info: "Libros incluidos en cada venta, con cantidad y subtotal.",
+      consulta: "detalle_venta?select=id,venta_id,cantidad,precio_unitario,libro(titulo)&order=venta_id,id",
+      columnas: [
+        ["ID", (r) => r.id, true],
+        ["Venta", (r) => r.venta_id, true],
+        ["Libro", (r) => r.libro ? r.libro.titulo : ""],
+        ["Cantidad", (r) => r.cantidad, true],
+        ["Precio unitario", (r) => soles(r.precio_unitario), true],
+        ["Subtotal", (r) => soles(r.cantidad * r.precio_unitario), true]
+      ]
+    }
+  };
+  let tablaActual = "libro";
+
+  function mensajeContenido(texto, esError) {
+    const c = $("contenido");
+    c.innerHTML = "";
+    const d = document.createElement("div");
+    d.className = esError ? "msg visible error" : "estado";
+    d.textContent = texto;
+    c.appendChild(d);
+  }
+
+  function dibujarTabla(def, filas) {
+    const c = $("contenido");
+    c.innerHTML = "";
+    if (!filas.length) { mensajeContenido("No hay registros en esta tabla."); return; }
+    const t = document.createElement("table");
+    const thead = document.createElement("thead");
+    const trh = document.createElement("tr");
+    def.columnas.forEach(([nombre, , num]) => {
+      const th = document.createElement("th");
+      th.textContent = nombre;
+      if (num) th.className = "num";
+      trh.appendChild(th);
+    });
+    thead.appendChild(trh);
+    t.appendChild(thead);
+    const tb = document.createElement("tbody");
+    filas.forEach((f) => {
+      const tr = document.createElement("tr");
+      def.columnas.forEach(([, obtener, num]) => {
+        const td = document.createElement("td");
+        const v = obtener(f);
+        td.textContent = (v === null || v === undefined) ? "" : v;
+        if (num) td.className = "num";
+        tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+    t.appendChild(tb);
+    c.appendChild(t);
+  }
+
+  async function cargarTabla(clave) {
+    tablaActual = clave;
+    const def = TABLAS[clave];
+    $("titulo").textContent = def.etiqueta;
+    $("info").textContent = def.info;
+    document.querySelectorAll("#tabs button").forEach((b) => {
+      b.classList.toggle("activa", b.dataset.clave === clave);
+    });
+    if (!configurado()) {
+      mensajeContenido("Falta configurar SUPABASE_URL y SUPABASE_KEY en el archivo.", true);
+      return;
+    }
+    mensajeContenido("Cargando datos...");
+    try {
+      dibujarTabla(def, await leer(def.consulta));
+    } catch (e) {
+      mensajeContenido("No se pudieron cargar los datos. " + e.message, true);
+    }
+  }
+
+  Object.keys(TABLAS).forEach((clave) => {
+    const b = document.createElement("button");
+    b.textContent = TABLAS[clave].etiqueta;
+    b.dataset.clave = clave;
+    b.addEventListener("click", () => cargarTabla(clave));
+    $("tabs").appendChild(b);
+  });
+
+  // ============================================================
+  // LISTAS COMPARTIDAS (clientes, libros, categorias)
+  // ============================================================
+  let clientes = [], libros = [], categorias = [];
+
+  async function cargarListas() {
+    if (!configurado()) return;
+    try {
+      [clientes, libros, categorias] = await Promise.all([
+        leer("cliente?select=id,nombre&order=nombre"),
+        leer("libro?select=id,titulo,precio,stock&order=titulo"),
+        leer("categoria?select=id,nombre&order=nombre")
+      ]);
+    } catch (e) {
+      mostrarMsg("v-msg", "No se pudieron cargar las listas. " + e.message, "error");
+    }
+  }
+
+  function llenarSelect(select, items, etiqueta, valorActual) {
+    select.innerHTML = "";
+    items.forEach((it) => {
+      const o = document.createElement("option");
+      o.value = it.id;
+      o.textContent = etiqueta(it);
+      select.appendChild(o);
+    });
+    if (valorActual && items.some((i) => String(i.id) === String(valorActual))) {
+      select.value = valorActual;
+    }
+  }
+
+  function pintarCategorias() {
+    llenarSelect($("l-categoria"), categorias, (c) => c.nombre, $("l-categoria").value);
+  }
+
+  function pintarListasVenta() {
+    llenarSelect($("v-cliente"), clientes, (c) => c.nombre, $("v-cliente").value);
+    llenarSelect($("v-libro"), libros,
+      (l) => l.titulo + " — " + soles(l.precio) + " (stock " + l.stock + ")", $("v-libro").value);
+  }
+
+  // ============================================================
+  // VENDER
+  // ============================================================
+  let carrito = []; // { libro_id, titulo, precio, cantidad }
+
+  function enCarrito(libroId) {
+    const it = carrito.find((c) => c.libro_id === libroId);
+    return it ? it.cantidad : 0;
+  }
+
+  function totalCarrito() {
+    return carrito.reduce((s, c) => s + c.precio * c.cantidad, 0);
+  }
+
+  function pintarCarrito() {
+    const cont = $("v-carrito");
+    cont.innerHTML = "";
+    if (!carrito.length) {
+      const d = document.createElement("div");
+      d.className = "estado";
+      d.textContent = "El carrito está vacío.";
+      cont.appendChild(d);
+    } else {
+      const t = document.createElement("table");
+      const th = document.createElement("thead");
+      const trh = document.createElement("tr");
+      ["Libro", "Cantidad", "Precio", "Subtotal", ""].forEach((n, i) => {
+        const h = document.createElement("th");
+        h.textContent = n;
+        if (i >= 1 && i <= 3) h.className = "num";
+        trh.appendChild(h);
+      });
+      th.appendChild(trh);
+      t.appendChild(th);
+      const tb = document.createElement("tbody");
+      carrito.forEach((c) => {
+        const tr = document.createElement("tr");
+        const celdas = [
+          [c.titulo, false],
+          [c.cantidad, true],
+          [soles(c.precio), true],
+          [soles(c.precio * c.cantidad), true]
+        ];
+        celdas.forEach(([v, num]) => {
+          const td = document.createElement("td");
+          td.textContent = v;
+          if (num) td.className = "num";
+          tr.appendChild(td);
+        });
+        const tdq = document.createElement("td");
+        const q = document.createElement("button");
+        q.className = "quitar";
+        q.type = "button";
+        q.textContent = "Quitar";
+        q.addEventListener("click", () => {
+          carrito = carrito.filter((x) => x.libro_id !== c.libro_id);
+          pintarCarrito();
+        });
+        tdq.appendChild(q);
+        tr.appendChild(tdq);
+        tb.appendChild(tr);
+      });
+      t.appendChild(tb);
+      cont.appendChild(t);
+    }
+    $("v-total").textContent = "Total: " + soles(totalCarrito());
+    $("v-registrar").disabled = carrito.length === 0;
+  }
+
+  $("v-anadir").addEventListener("click", () => {
+    ocultarMsg("v-msg-carrito");
+    ocultarMsg("v-msg");
+    const libroId = parseInt($("v-libro").value, 10);
+    const cantidad = parseInt($("v-cantidad").value, 10);
+    const libro = libros.find((l) => l.id === libroId);
+    if (!libro) { mostrarMsg("v-msg-carrito", "Elige un libro.", "error"); return; }
+    if (!Number.isInteger(cantidad) || cantidad <= 0) {
+      mostrarMsg("v-msg-carrito", "La cantidad debe ser un número mayor que cero.", "error");
+      return;
+    }
+    const nueva = enCarrito(libroId) + cantidad;
+    if (nueva > libro.stock) {
+      mostrarMsg("v-msg-carrito",
+        "Stock insuficiente de \"" + libro.titulo + "\": disponible " + libro.stock +
+        ", en el carrito " + enCarrito(libroId) + ".", "error");
+      return;
+    }
+    const existente = carrito.find((c) => c.libro_id === libroId);
+    if (existente) {
+      existente.cantidad = nueva;
+    } else {
+      carrito.push({ libro_id: libroId, titulo: libro.titulo, precio: Number(libro.precio), cantidad: cantidad });
+    }
+    $("v-cantidad").value = 1;
+    pintarCarrito();
+  });
+
+  $("v-vaciar").addEventListener("click", () => {
+    carrito = [];
+    ocultarMsg("v-msg");
+    ocultarMsg("v-msg-carrito");
+    pintarCarrito();
+  });
+
+  $("v-registrar").addEventListener("click", async () => {
+    ocultarMsg("v-msg");
+    const clienteId = parseInt($("v-cliente").value, 10);
+    if (!clienteId) { mostrarMsg("v-msg", "Elige un cliente.", "error"); return; }
+    if (!carrito.length) { mostrarMsg("v-msg", "El carrito está vacío.", "error"); return; }
+    const total = totalCarrito();
+    $("v-registrar").disabled = true;
+    try {
+      const ventaId = await llamar("registrar_venta", {
+        p_cliente_id: clienteId,
+        p_items: carrito.map((c) => ({ libro_id: c.libro_id, cantidad: c.cantidad }))
+      });
+      carrito = [];
+      pintarCarrito();
+      mostrarMsg("v-msg", "Venta #" + ventaId + " registrada por " + soles(total) + ". El stock se actualizó.", "ok");
+      await cargarListas();
+      pintarListasVenta();
+    } catch (e) {
+      mostrarMsg("v-msg", e.message, "error");
+      $("v-registrar").disabled = carrito.length === 0;
+    }
+  });
+
+  // ============================================================
+  // AGREGAR
+  // ============================================================
+  $("form-libro").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    ocultarMsg("l-msg");
+    const anioTxt = $("l-anio").value.trim();
+    try {
+      const id = await llamar("agregar_libro", {
+        p_titulo: $("l-titulo").value,
+        p_autor: $("l-autor").value,
+        p_editorial: $("l-editorial").value,
+        p_anio: anioTxt === "" ? null : parseInt(anioTxt, 10),
+        p_precio: parseFloat($("l-precio").value),
+        p_stock: parseInt($("l-stock").value, 10),
+        p_categoria_id: parseInt($("l-categoria").value, 10)
+      });
+      mostrarMsg("l-msg", "Libro guardado con el ID " + id + ".", "ok");
+      $("form-libro").reset();
+      $("l-stock").value = 0;
+      await cargarListas();
+      pintarCategorias();
+    } catch (e) {
+      mostrarMsg("l-msg", e.message, "error");
+    }
+  });
+
+  $("form-cliente").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    ocultarMsg("c-msg");
+    try {
+      const id = await llamar("agregar_cliente", {
+        p_nombre: $("c-nombre").value,
+        p_correo: $("c-correo").value,
+        p_telefono: $("c-telefono").value
+      });
+      mostrarMsg("c-msg", "Cliente guardado con el ID " + id + ".", "ok");
+      $("form-cliente").reset();
+      await cargarListas();
+    } catch (e) {
+      mostrarMsg("c-msg", e.message, "error");
+    }
+  });
+
+  // ---------- Inicio ----------
+  pintarCarrito();
+  cargarTabla("libro");
+  cargarListas().then(() => { pintarListasVenta(); pintarCategorias(); });
+</script>
+</body>
+</html>
