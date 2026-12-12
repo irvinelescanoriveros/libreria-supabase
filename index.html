@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Librería - Base de datos en Supabase</title>
+<style>
+  :root {
+    --fondo: #f5f6f8;
+    --tarjeta: #ffffff;
+    --texto: #1f2933;
+    --suave: #6b7280;
+    --borde: #e3e6ea;
+    --acento: #2f6f4f;
+    --acento-claro: #e6f2ec;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--fondo);
+    color: var(--texto);
+  }
+  header {
+    background: var(--acento);
+    color: #fff;
+    padding: 20px 16px;
+  }
+  header h1 { margin: 0 0 4px; font-size: 1.4rem; }
+  header p { margin: 0; font-size: 0.9rem; opacity: 0.9; }
+  main { max-width: 1000px; margin: 0 auto; padding: 16px; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .tabs button {
+    border: 1px solid var(--borde);
+    background: var(--tarjeta);
+    color: var(--texto);
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+  .tabs button.activa {
+    background: var(--acento);
+    border-color: var(--acento);
+    color: #fff;
+  }
+  .tarjeta {
+    background: var(--tarjeta);
+    border: 1px solid var(--borde);
+    border-radius: 10px;
+    padding: 14px;
+  }
+  .tarjeta h2 { margin: 0 0 4px; font-size: 1.1rem; }
+  .info { color: var(--suave); font-size: 0.85rem; margin: 0 0 12px; }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--borde); white-space: nowrap; }
+  th { background: var(--acento-claro); color: var(--acento); font-weight: 600; }
+  td.num, th.num { text-align: right; }
+  .estado { padding: 16px; color: var(--suave); }
+  .error { color: #b42318; background: #fef3f2; border: 1px solid #fecdca; border-radius: 8px; padding: 12px; }
+  footer { text-align: center; color: var(--suave); font-size: 0.8rem; padding: 16px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Librería · Venta de libros</h1>
+  <p>Datos leídos en vivo desde una base PostgreSQL en Supabase</p>
+</header>
+
+<main>
+  <div class="tabs" id="tabs"></div>
+  <div class="tarjeta">
+    <h2 id="titulo"></h2>
+    <p class="info" id="info"></p>
+    <div class="scroll" id="contenido"></div>
+  </div>
+</main>
+
+<footer>Proyecto de base de datos · 5 tablas · solo lectura</footer>
+
+<script>
+  // ============================================================
+  // CONFIGURACION: pega aqui los datos de tu proyecto de Supabase
+  // (Project Settings > API). Usa SOLO la clave publica
+  // (anon / publishable). NUNCA pongas la contrasena de la base.
+  // ============================================================
+  const SUPABASE_URL = "https://qbunhczarphcpuwxafmu.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_ckkmRazkCD0Zbbz4wy_I-Q_-M_qsYNB";
+
+  const soles = (n) => "S/ " + Number(n).toFixed(2);
+
+  // Definicion de las 5 tablas: consulta y columnas a mostrar
+  const TABLAS = {
+    libro: {
+      etiqueta: "Libros",
+      info: "Catálogo de libros con su categoría, precio y stock.",
+      consulta: "libro?select=id,titulo,autor,editorial,anio_publicacion,precio,stock,categoria(nombre)&order=id",
+      columnas: [
+        ["ID", (r) => r.id, true],
+        ["Título", (r) => r.titulo],
+        ["Autor", (r) => r.autor],
+        ["Editorial", (r) => r.editorial],
+        ["Año", (r) => r.anio_publicacion, true],
+        ["Categoría", (r) => r.categoria ? r.categoria.nombre : ""],
+        ["Precio", (r) => soles(r.precio), true],
+        ["Stock", (r) => r.stock, true]
+      ]
+    },
+    categoria: {
+      etiqueta: "Categorías",
+      info: "Clasificación de los libros.",
+      consulta: "categoria?select=id,nombre&order=id",
+      columnas: [
+        ["ID", (r) => r.id, true],
+        ["Nombre", (r) => r.nombre]
+      ]
+    },
+    cliente: {
+      etiqueta: "Clientes",
+      info: "Personas que compran en la librería.",
+      consulta: "cliente?select=id,nombre,correo,telefono&order=id",
+      columnas: [
+        ["ID", (r) => r.id, true],
+        ["Nombre", (r) => r.nombre],
+        ["Correo", (r) => r.correo],
+        ["Teléfono", (r) => r.telefono]
+      ]
+    },
+    venta: {
+      etiqueta: "Ventas",
+      info: "Cabecera de cada venta con su cliente y total.",
+      consulta: "venta?select=id,fecha,total,cliente(nombre)&order=id",
+      columnas: [
+        ["ID", (r) => r.id, true],
+        ["Fecha", (r) => r.fecha],
+        ["Cliente", (r) => r.cliente ? r.cliente.nombre : ""],
+        ["Total", (r) => soles(r.total), true]
+      ]
+    },
+    detalle_venta: {
+      etiqueta: "Detalle de ventas",
+      info: "Libros incluidos en cada venta, con cantidad y subtotal.",
+      consulta: "detalle_venta?select=id,venta_id,cantidad,precio_unitario,libro(titulo)&order=venta_id,id",
+      columnas: [
+        ["ID", (r) => r.id, true],
+        ["Venta", (r) => r.venta_id, true],
+        ["Libro", (r) => r.libro ? r.libro.titulo : ""],
+        ["Cantidad", (r) => r.cantidad, true],
+        ["Precio unitario", (r) => soles(r.precio_unitario), true],
+        ["Subtotal", (r) => soles(r.cantidad * r.precio_unitario), true]
+      ]
+    }
+  };
+
+  const tabsEl = document.getElementById("tabs");
+  const tituloEl = document.getElementById("titulo");
+  const infoEl = document.getElementById("info");
+  const contenidoEl = document.getElementById("contenido");
+
+  function mensaje(texto, esError) {
+    contenidoEl.innerHTML = "";
+    const div = document.createElement("div");
+    div.className = esError ? "estado error" : "estado";
+    div.textContent = texto;
+    contenidoEl.appendChild(div);
+  }
+
+  function dibujarTabla(def, filas) {
+    contenidoEl.innerHTML = "";
+    if (!filas.length) { mensaje("No hay registros en esta tabla."); return; }
+
+    const tabla = document.createElement("table");
+    const thead = document.createElement("thead");
+    const trh = document.createElement("tr");
+    def.columnas.forEach(([nombre, , numerica]) => {
+      const th = document.createElement("th");
+      th.textContent = nombre;
+      if (numerica) th.className = "num";
+      trh.appendChild(th);
+    });
+    thead.appendChild(trh);
+    tabla.appendChild(thead);
+
+    const tbody = document.createElement("tbody");
+    filas.forEach((fila) => {
+      const tr = document.createElement("tr");
+      def.columnas.forEach(([, obtener, numerica]) => {
+        const td = document.createElement("td");
+        const valor = obtener(fila);
+        td.textContent = (valor === null || valor === undefined) ? "" : valor;
+        if (numerica) td.className = "num";
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+    tabla.appendChild(tbody);
+    contenidoEl.appendChild(tabla);
+  }
+
+  async function cargar(clave) {
+    const def = TABLAS[clave];
+    tituloEl.textContent = def.etiqueta;
+    infoEl.textContent = def.info;
+    document.querySelectorAll(".tabs button").forEach((b) => {
+      b.classList.toggle("activa", b.dataset.clave === clave);
+    });
+
+    if (SUPABASE_URL.startsWith("PEGA_AQUI") || SUPABASE_KEY.startsWith("PEGA_AQUI")) {
+      mensaje("Falta configurar SUPABASE_URL y SUPABASE_KEY en el archivo index.html.", true);
+      return;
+    }
+
+    mensaje("Cargando datos...");
+    try {
+      const respuesta = await fetch(SUPABASE_URL + "/rest/v1/" + def.consulta, {
+        headers: { "apikey": SUPABASE_KEY }
+      });
+      if (!respuesta.ok) {
+        throw new Error("Error " + respuesta.status + " al leer la tabla.");
+      }
+      const filas = await respuesta.json();
+      dibujarTabla(def, filas);
+    } catch (e) {
+      mensaje("No se pudieron cargar los datos. " + e.message, true);
+    }
+  }
+
+  Object.keys(TABLAS).forEach((clave) => {
+    const boton = document.createElement("button");
+    boton.textContent = TABLAS[clave].etiqueta;
+    boton.dataset.clave = clave;
+    boton.addEventListener("click", () => cargar(clave));
+    tabsEl.appendChild(boton);
+  });
+
+  cargar("libro");
+</script>
+</body>
+</html>
