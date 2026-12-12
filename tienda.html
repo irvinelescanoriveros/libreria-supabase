@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Librería - Ver, vender y agregar</title>
+<title>Librería - Ver, vender, agregar e historial</title>
 <style>
   :root {
     --fondo: #f5f6f8;
@@ -17,6 +17,8 @@
     --error-fondo: #fef3f2;
     --ok: #067647;
     --ok-fondo: #ecfdf3;
+    --edicion: #fff7e6;
+    --edicion-borde: #f5c26b;
   }
   * { box-sizing: border-box; }
   body {
@@ -57,7 +59,9 @@
     padding: 14px;
     margin-bottom: 16px;
   }
+  .tarjeta.editando { background: var(--edicion); border-color: var(--edicion-borde); }
   .tarjeta h2 { margin: 0 0 4px; font-size: 1.1rem; }
+  .tarjeta h3 { margin: 16px 0 6px; font-size: 1rem; }
   .info { color: var(--suave); font-size: 0.85rem; margin: 0 0 12px; }
 
   .scroll { overflow-x: auto; }
@@ -65,6 +69,9 @@
   th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--borde); white-space: nowrap; }
   th { background: var(--acento-claro); color: var(--acento); font-weight: 600; }
   td.num, th.num { text-align: right; }
+  tr.clic { cursor: pointer; }
+  tr.clic:hover td { background: #f0f7f3; }
+  tr.seleccionada td { background: var(--edicion); }
 
   .estado { padding: 14px; color: var(--suave); }
   .msg { padding: 10px 12px; border-radius: 8px; margin-top: 12px; font-size: 0.9rem; display: none; }
@@ -89,18 +96,28 @@
     background: #fff; color: var(--acento); border: 1px solid var(--acento);
     border-radius: 8px; padding: 9px 16px; font-size: 0.95rem; cursor: pointer;
   }
-  button.quitar {
-    background: none; border: none; color: var(--error); cursor: pointer; font-size: 0.85rem;
+  button.quitar, button.enlace {
+    background: none; border: none; cursor: pointer; font-size: 0.85rem;
   }
+  button.quitar { color: var(--error); }
+  button.enlace { color: var(--acento); text-decoration: underline; }
   .total { font-size: 1.15rem; font-weight: 600; }
   .total-fila { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; flex-wrap: wrap; gap: 10px; }
+
+  .resumen { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  .resumen div { background: var(--acento-claro); color: var(--acento); border-radius: 8px; padding: 8px 14px; font-size: 0.9rem; }
+  .resumen strong { font-size: 1.05rem; }
+  tr.detalle td { background: #fafbfc; padding: 0 10px 10px 30px; border-bottom: 1px solid var(--borde); }
+  tr.detalle table { margin-top: 6px; font-size: 0.85rem; }
+  .verificado { color: var(--ok); font-weight: 600; }
+  .alerta { color: var(--error); font-weight: 600; }
 </style>
 </head>
 <body>
 
 <header>
   <h1>Librería · Venta de libros</h1>
-  <p>Base PostgreSQL en Supabase · ver datos, vender y agregar</p>
+  <p>Base PostgreSQL en Supabase · ver datos, vender, agregar e historial</p>
 </header>
 
 <main>
@@ -108,6 +125,7 @@
     <button data-sec="datos" class="activa">Ver datos</button>
     <button data-sec="vender">Vender</button>
     <button data-sec="agregar">Agregar</button>
+    <button data-sec="historial">Historial</button>
   </div>
 
   <!-- ===================== VER DATOS ===================== -->
@@ -165,9 +183,11 @@
 
   <!-- ===================== AGREGAR ===================== -->
   <section id="sec-agregar" class="seccion">
-    <div class="tarjeta">
-      <h2>Agregar libro</h2>
-      <p class="info">El libro nuevo aparece en Ver datos y queda disponible para vender.</p>
+
+    <!-- LIBROS -->
+    <div class="tarjeta" id="tarjeta-libro">
+      <h2 id="l-titulo-form">Agregar libro</h2>
+      <p class="info" id="l-info-form">El libro nuevo aparece en Ver datos y queda disponible para vender.</p>
       <form id="form-libro" autocomplete="off">
         <div class="fila">
           <div><label for="l-titulo">Título *</label><input id="l-titulo" required></div>
@@ -177,26 +197,54 @@
         <div class="fila">
           <div><label for="l-anio">Año de publicación</label><input id="l-anio" type="number" min="1000" max="2100" step="1"></div>
           <div><label for="l-precio">Precio (S/) *</label><input id="l-precio" type="number" min="0.01" step="0.01" required></div>
-          <div><label for="l-stock">Stock inicial *</label><input id="l-stock" type="number" min="0" step="1" value="0" required></div>
+          <div><label for="l-stock">Stock *</label><input id="l-stock" type="number" min="0" step="1" value="0" required></div>
           <div><label for="l-categoria">Categoría *</label><select id="l-categoria" required></select></div>
         </div>
-        <div class="acciones"><button class="principal" type="submit">Guardar libro</button></div>
+        <div class="acciones">
+          <button class="principal" id="l-guardar" type="submit">Guardar libro</button>
+          <button class="secundario" id="l-cancelar" type="button" hidden>Cancelar edición</button>
+        </div>
         <div class="msg" id="l-msg"></div>
       </form>
+
+      <h3>Libros registrados</h3>
+      <p class="info">Haz clic en una fila para cargarla en el formulario y editarla.</p>
+      <div class="scroll" id="l-tabla"></div>
     </div>
 
-    <div class="tarjeta">
-      <h2>Agregar cliente</h2>
-      <p class="info">El cliente nuevo aparece en la lista de Vender.</p>
+    <!-- CLIENTES -->
+    <div class="tarjeta" id="tarjeta-cliente">
+      <h2 id="c-titulo-form">Agregar cliente</h2>
+      <p class="info" id="c-info-form">El cliente nuevo aparece en la lista de Vender.</p>
       <form id="form-cliente" autocomplete="off">
         <div class="fila">
           <div><label for="c-nombre">Nombre *</label><input id="c-nombre" required></div>
           <div><label for="c-correo">Correo *</label><input id="c-correo" type="email" required></div>
           <div><label for="c-telefono">Teléfono</label><input id="c-telefono"></div>
         </div>
-        <div class="acciones"><button class="principal" type="submit">Guardar cliente</button></div>
+        <div class="acciones">
+          <button class="principal" id="c-guardar" type="submit">Guardar cliente</button>
+          <button class="secundario" id="c-cancelar" type="button" hidden>Cancelar edición</button>
+        </div>
         <div class="msg" id="c-msg"></div>
       </form>
+
+      <h3>Clientes registrados</h3>
+      <p class="info">Haz clic en una fila para cargarla en el formulario y editarla.</p>
+      <div class="scroll" id="c-tabla"></div>
+    </div>
+  </section>
+
+  <!-- ===================== HISTORIAL ===================== -->
+  <section id="sec-historial" class="seccion">
+    <div class="tarjeta">
+      <h2>Historial de ventas</h2>
+      <p class="info">Las ventas más recientes aparecen primero. Pulsa «Ver detalle» para ver los libros de cada venta.</p>
+      <div class="acciones" style="margin-bottom:12px;">
+        <button class="secundario" id="h-actualizar" type="button">Actualizar</button>
+      </div>
+      <div class="resumen" id="h-resumen"></div>
+      <div class="scroll" id="h-tabla"></div>
     </div>
   </section>
 </main>
@@ -248,16 +296,65 @@
     return !(SUPABASE_URL.startsWith("PEGA_AQUI") || SUPABASE_KEY.startsWith("PEGA_AQUI"));
   }
 
+  // Dibuja una tabla generica dentro de un contenedor.
+  // columnas: [nombre, funcion(fila), esNumerica]
+  // opciones.alClic(fila) y opciones.seleccionId para filas seleccionables
+  function dibujarTabla(contenedor, columnas, filas, opciones) {
+    opciones = opciones || {};
+    contenedor.innerHTML = "";
+    if (!filas.length) {
+      const d = document.createElement("div");
+      d.className = "estado";
+      d.textContent = "No hay registros.";
+      contenedor.appendChild(d);
+      return;
+    }
+    const t = document.createElement("table");
+    const thead = document.createElement("thead");
+    const trh = document.createElement("tr");
+    columnas.forEach(([nombre, , num]) => {
+      const th = document.createElement("th");
+      th.textContent = nombre;
+      if (num) th.className = "num";
+      trh.appendChild(th);
+    });
+    thead.appendChild(trh);
+    t.appendChild(thead);
+    const tb = document.createElement("tbody");
+    filas.forEach((f) => {
+      const tr = document.createElement("tr");
+      if (opciones.alClic) {
+        tr.className = "clic";
+        if (opciones.seleccionId !== undefined && opciones.seleccionId === f.id) {
+          tr.className += " seleccionada";
+        }
+        tr.addEventListener("click", () => opciones.alClic(f));
+      }
+      columnas.forEach(([, obtener, num]) => {
+        const td = document.createElement("td");
+        const v = obtener(f);
+        td.textContent = (v === null || v === undefined) ? "" : v;
+        if (num) td.className = "num";
+        tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+    t.appendChild(tb);
+    contenedor.appendChild(t);
+  }
+
   // ---------- Menu principal ----------
   document.querySelectorAll(".menu button").forEach((b) => {
-    b.addEventListener("click", () => {
+    b.addEventListener("click", async () => {
       document.querySelectorAll(".menu button").forEach((x) => x.classList.toggle("activa", x === b));
       document.querySelectorAll(".seccion").forEach((s) => {
         s.classList.toggle("visible", s.id === "sec-" + b.dataset.sec);
       });
-      if (b.dataset.sec === "datos") cargarTabla(tablaActual);
-      if (b.dataset.sec === "vender") { cargarListas().then(pintarListasVenta); }
-      if (b.dataset.sec === "agregar") { cargarListas().then(pintarCategorias); }
+      const sec = b.dataset.sec;
+      if (sec === "datos") cargarTabla(tablaActual);
+      if (sec === "vender") { await cargarListas(); pintarListasVenta(); }
+      if (sec === "agregar") { await cargarListas(); pintarAgregar(); }
+      if (sec === "historial") cargarHistorial();
     });
   });
 
@@ -333,37 +430,6 @@
     c.appendChild(d);
   }
 
-  function dibujarTabla(def, filas) {
-    const c = $("contenido");
-    c.innerHTML = "";
-    if (!filas.length) { mensajeContenido("No hay registros en esta tabla."); return; }
-    const t = document.createElement("table");
-    const thead = document.createElement("thead");
-    const trh = document.createElement("tr");
-    def.columnas.forEach(([nombre, , num]) => {
-      const th = document.createElement("th");
-      th.textContent = nombre;
-      if (num) th.className = "num";
-      trh.appendChild(th);
-    });
-    thead.appendChild(trh);
-    t.appendChild(thead);
-    const tb = document.createElement("tbody");
-    filas.forEach((f) => {
-      const tr = document.createElement("tr");
-      def.columnas.forEach(([, obtener, num]) => {
-        const td = document.createElement("td");
-        const v = obtener(f);
-        td.textContent = (v === null || v === undefined) ? "" : v;
-        if (num) td.className = "num";
-        tr.appendChild(td);
-      });
-      tb.appendChild(tr);
-    });
-    t.appendChild(tb);
-    c.appendChild(t);
-  }
-
   async function cargarTabla(clave) {
     tablaActual = clave;
     const def = TABLAS[clave];
@@ -378,7 +444,7 @@
     }
     mensajeContenido("Cargando datos...");
     try {
-      dibujarTabla(def, await leer(def.consulta));
+      dibujarTabla($("contenido"), def.columnas, await leer(def.consulta));
     } catch (e) {
       mensajeContenido("No se pudieron cargar los datos. " + e.message, true);
     }
@@ -401,8 +467,8 @@
     if (!configurado()) return;
     try {
       [clientes, libros, categorias] = await Promise.all([
-        leer("cliente?select=id,nombre&order=nombre"),
-        leer("libro?select=id,titulo,precio,stock&order=titulo"),
+        leer("cliente?select=id,nombre,correo,telefono&order=id"),
+        leer("libro?select=id,titulo,autor,editorial,anio_publicacion,precio,stock,categoria_id,categoria(nombre)&order=id"),
         leer("categoria?select=id,nombre&order=nombre")
       ]);
     } catch (e) {
@@ -423,13 +489,11 @@
     }
   }
 
-  function pintarCategorias() {
-    llenarSelect($("l-categoria"), categorias, (c) => c.nombre, $("l-categoria").value);
-  }
+  const porTexto = (campo) => (a, b) => String(a[campo]).localeCompare(String(b[campo]), "es");
 
   function pintarListasVenta() {
-    llenarSelect($("v-cliente"), clientes, (c) => c.nombre, $("v-cliente").value);
-    llenarSelect($("v-libro"), libros,
+    llenarSelect($("v-cliente"), clientes.slice().sort(porTexto("nombre")), (c) => c.nombre, $("v-cliente").value);
+    llenarSelect($("v-libro"), libros.slice().sort(porTexto("titulo")),
       (l) => l.titulo + " — " + soles(l.precio) + " (stock " + l.stock + ")", $("v-libro").value);
   }
 
@@ -470,13 +534,12 @@
       const tb = document.createElement("tbody");
       carrito.forEach((c) => {
         const tr = document.createElement("tr");
-        const celdas = [
+        [
           [c.titulo, false],
           [c.cantidad, true],
           [soles(c.precio), true],
           [soles(c.precio * c.cantidad), true]
-        ];
-        celdas.forEach(([v, num]) => {
+        ].forEach(([v, num]) => {
           const td = document.createElement("td");
           td.textContent = v;
           if (num) td.className = "num";
@@ -551,7 +614,8 @@
       });
       carrito = [];
       pintarCarrito();
-      mostrarMsg("v-msg", "Venta #" + ventaId + " registrada por " + soles(total) + ". El stock se actualizó.", "ok");
+      mostrarMsg("v-msg", "Venta #" + ventaId + " registrada por " + soles(total) +
+        ". El stock se actualizó. Puedes verla en la pestaña Historial.", "ok");
       await cargarListas();
       pintarListasVenta();
     } catch (e) {
@@ -561,53 +625,333 @@
   });
 
   // ============================================================
-  // AGREGAR
+  // AGREGAR / EDITAR LIBROS
   // ============================================================
+  let editandoLibroId = null;
+
+  function pintarCategorias() {
+    llenarSelect($("l-categoria"), categorias, (c) => c.nombre, $("l-categoria").value);
+  }
+
+  function modoLibro(id) {
+    editandoLibroId = id;
+    const editando = id !== null;
+    $("tarjeta-libro").classList.toggle("editando", editando);
+    $("l-titulo-form").textContent = editando ? "Editar libro #" + id : "Agregar libro";
+    $("l-info-form").textContent = editando
+      ? "Modifica los campos y pulsa «Actualizar libro», o cancela para volver a agregar."
+      : "El libro nuevo aparece en Ver datos y queda disponible para vender.";
+    $("l-guardar").textContent = editando ? "Actualizar libro" : "Guardar libro";
+    $("l-cancelar").hidden = !editando;
+  }
+
+  function limpiarFormLibro() {
+    $("form-libro").reset();
+    $("l-stock").value = 0;
+    modoLibro(null);
+    pintarTablaLibros();
+  }
+
+  function editarLibro(l) {
+    ocultarMsg("l-msg");
+    $("l-titulo").value = l.titulo;
+    $("l-autor").value = l.autor;
+    $("l-editorial").value = l.editorial || "";
+    $("l-anio").value = (l.anio_publicacion === null || l.anio_publicacion === undefined) ? "" : l.anio_publicacion;
+    $("l-precio").value = Number(l.precio).toFixed(2);
+    $("l-stock").value = l.stock;
+    $("l-categoria").value = l.categoria_id;
+    modoLibro(l.id);
+    pintarTablaLibros();
+    const f = $("tarjeta-libro");
+    if (f.scrollIntoView) f.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function pintarTablaLibros() {
+    dibujarTabla($("l-tabla"), [
+      ["ID", (r) => r.id, true],
+      ["Título", (r) => r.titulo],
+      ["Autor", (r) => r.autor],
+      ["Categoría", (r) => r.categoria ? r.categoria.nombre : ""],
+      ["Precio", (r) => soles(r.precio), true],
+      ["Stock", (r) => r.stock, true]
+    ], libros, { alClic: editarLibro, seleccionId: editandoLibroId === null ? undefined : editandoLibroId });
+  }
+
+  $("l-cancelar").addEventListener("click", () => {
+    ocultarMsg("l-msg");
+    limpiarFormLibro();
+  });
+
   $("form-libro").addEventListener("submit", async (ev) => {
     ev.preventDefault();
     ocultarMsg("l-msg");
     const anioTxt = $("l-anio").value.trim();
+    const datos = {
+      p_titulo: $("l-titulo").value,
+      p_autor: $("l-autor").value,
+      p_editorial: $("l-editorial").value,
+      p_anio: anioTxt === "" ? null : parseInt(anioTxt, 10),
+      p_precio: parseFloat($("l-precio").value),
+      p_stock: parseInt($("l-stock").value, 10),
+      p_categoria_id: parseInt($("l-categoria").value, 10)
+    };
+    const editando = editandoLibroId !== null;
     try {
-      const id = await llamar("agregar_libro", {
-        p_titulo: $("l-titulo").value,
-        p_autor: $("l-autor").value,
-        p_editorial: $("l-editorial").value,
-        p_anio: anioTxt === "" ? null : parseInt(anioTxt, 10),
-        p_precio: parseFloat($("l-precio").value),
-        p_stock: parseInt($("l-stock").value, 10),
-        p_categoria_id: parseInt($("l-categoria").value, 10)
-      });
-      mostrarMsg("l-msg", "Libro guardado con el ID " + id + ".", "ok");
-      $("form-libro").reset();
-      $("l-stock").value = 0;
+      let id;
+      if (editando) {
+        datos.p_id = editandoLibroId;
+        id = await llamar("actualizar_libro", datos);
+      } else {
+        id = await llamar("agregar_libro", datos);
+      }
       await cargarListas();
-      pintarCategorias();
+      limpiarFormLibro();
+      mostrarMsg("l-msg", editando ? "Libro #" + id + " actualizado." : "Libro guardado con el ID " + id + ".", "ok");
     } catch (e) {
       mostrarMsg("l-msg", e.message, "error");
     }
   });
 
+  // ============================================================
+  // AGREGAR / EDITAR CLIENTES
+  // ============================================================
+  let editandoClienteId = null;
+
+  function modoCliente(id) {
+    editandoClienteId = id;
+    const editando = id !== null;
+    $("tarjeta-cliente").classList.toggle("editando", editando);
+    $("c-titulo-form").textContent = editando ? "Editar cliente #" + id : "Agregar cliente";
+    $("c-info-form").textContent = editando
+      ? "Modifica los campos y pulsa «Actualizar cliente», o cancela para volver a agregar."
+      : "El cliente nuevo aparece en la lista de Vender.";
+    $("c-guardar").textContent = editando ? "Actualizar cliente" : "Guardar cliente";
+    $("c-cancelar").hidden = !editando;
+  }
+
+  function limpiarFormCliente() {
+    $("form-cliente").reset();
+    modoCliente(null);
+    pintarTablaClientes();
+  }
+
+  function editarCliente(c) {
+    ocultarMsg("c-msg");
+    $("c-nombre").value = c.nombre;
+    $("c-correo").value = c.correo;
+    $("c-telefono").value = c.telefono || "";
+    modoCliente(c.id);
+    pintarTablaClientes();
+    const f = $("tarjeta-cliente");
+    if (f.scrollIntoView) f.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function pintarTablaClientes() {
+    dibujarTabla($("c-tabla"), [
+      ["ID", (r) => r.id, true],
+      ["Nombre", (r) => r.nombre],
+      ["Correo", (r) => r.correo],
+      ["Teléfono", (r) => r.telefono]
+    ], clientes, { alClic: editarCliente, seleccionId: editandoClienteId === null ? undefined : editandoClienteId });
+  }
+
+  $("c-cancelar").addEventListener("click", () => {
+    ocultarMsg("c-msg");
+    limpiarFormCliente();
+  });
+
   $("form-cliente").addEventListener("submit", async (ev) => {
     ev.preventDefault();
     ocultarMsg("c-msg");
+    const datos = {
+      p_nombre: $("c-nombre").value,
+      p_correo: $("c-correo").value,
+      p_telefono: $("c-telefono").value
+    };
+    const editando = editandoClienteId !== null;
     try {
-      const id = await llamar("agregar_cliente", {
-        p_nombre: $("c-nombre").value,
-        p_correo: $("c-correo").value,
-        p_telefono: $("c-telefono").value
-      });
-      mostrarMsg("c-msg", "Cliente guardado con el ID " + id + ".", "ok");
-      $("form-cliente").reset();
+      let id;
+      if (editando) {
+        datos.p_id = editandoClienteId;
+        id = await llamar("actualizar_cliente", datos);
+      } else {
+        id = await llamar("agregar_cliente", datos);
+      }
       await cargarListas();
+      limpiarFormCliente();
+      mostrarMsg("c-msg", editando ? "Cliente #" + id + " actualizado." : "Cliente guardado con el ID " + id + ".", "ok");
     } catch (e) {
       mostrarMsg("c-msg", e.message, "error");
     }
   });
 
+  function pintarAgregar() {
+    pintarCategorias();
+    pintarTablaLibros();
+    pintarTablaClientes();
+  }
+
+  // ============================================================
+  // HISTORIAL
+  // ============================================================
+  async function cargarHistorial() {
+    const tabla = $("h-tabla");
+    const resumen = $("h-resumen");
+    resumen.innerHTML = "";
+    if (!configurado()) {
+      tabla.innerHTML = "";
+      const d = document.createElement("div");
+      d.className = "msg visible error";
+      d.textContent = "Falta configurar SUPABASE_URL y SUPABASE_KEY en el archivo.";
+      tabla.appendChild(d);
+      return;
+    }
+    tabla.innerHTML = "";
+    const cargando = document.createElement("div");
+    cargando.className = "estado";
+    cargando.textContent = "Cargando historial...";
+    tabla.appendChild(cargando);
+
+    let ventas;
+    try {
+      ventas = await leer(
+        "venta?select=id,fecha,total,cliente(nombre),detalle_venta(cantidad,precio_unitario,libro(titulo))&order=id.desc"
+      );
+    } catch (e) {
+      tabla.innerHTML = "";
+      const d = document.createElement("div");
+      d.className = "msg visible error";
+      d.textContent = "No se pudo cargar el historial. " + e.message;
+      tabla.appendChild(d);
+      return;
+    }
+
+    // Resumen
+    const sumaTotal = ventas.reduce((s, v) => s + Number(v.total), 0);
+    [
+      ["Ventas registradas", String(ventas.length)],
+      ["Monto total vendido", soles(sumaTotal)]
+    ].forEach(([etq, val]) => {
+      const d = document.createElement("div");
+      d.appendChild(document.createTextNode(etq + ": "));
+      const s = document.createElement("strong");
+      s.textContent = val;
+      d.appendChild(s);
+      resumen.appendChild(d);
+    });
+
+    tabla.innerHTML = "";
+    if (!ventas.length) {
+      const d = document.createElement("div");
+      d.className = "estado";
+      d.textContent = "Todavía no hay ventas.";
+      tabla.appendChild(d);
+      return;
+    }
+
+    const t = document.createElement("table");
+    const thead = document.createElement("thead");
+    const trh = document.createElement("tr");
+    [["Venta", true], ["Fecha", false], ["Cliente", false], ["Artículos", true], ["Total", true], ["Verificada", false], ["", false]]
+      .forEach(([n, num]) => {
+        const th = document.createElement("th");
+        th.textContent = n;
+        if (num) th.className = "num";
+        trh.appendChild(th);
+      });
+    thead.appendChild(trh);
+    t.appendChild(thead);
+
+    const tb = document.createElement("tbody");
+    ventas.forEach((v) => {
+      const detalles = v.detalle_venta || [];
+      const articulos = detalles.reduce((s, d) => s + d.cantidad, 0);
+      const suma = detalles.reduce((s, d) => s + d.cantidad * Number(d.precio_unitario), 0);
+      const cuadra = detalles.length > 0 && Math.abs(suma - Number(v.total)) < 0.005;
+
+      const tr = document.createElement("tr");
+      const celdas = [
+        ["#" + v.id, true],
+        [v.fecha, false],
+        [v.cliente ? v.cliente.nombre : "", false],
+        [articulos, true],
+        [soles(v.total), true]
+      ];
+      celdas.forEach(([val, num]) => {
+        const td = document.createElement("td");
+        td.textContent = val;
+        if (num) td.className = "num";
+        tr.appendChild(td);
+      });
+
+      const tdv = document.createElement("td");
+      tdv.textContent = cuadra ? "✓ Total correcto" : "⚠ Revisar";
+      tdv.className = cuadra ? "verificado" : "alerta";
+      tr.appendChild(tdv);
+
+      const tdb = document.createElement("td");
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "enlace";
+      btn.textContent = "Ver detalle";
+      tdb.appendChild(btn);
+      tr.appendChild(tdb);
+      tb.appendChild(tr);
+
+      // Fila de detalle (oculta hasta que se pulsa)
+      const trd = document.createElement("tr");
+      trd.className = "detalle";
+      trd.hidden = true;
+      const tdd = document.createElement("td");
+      tdd.colSpan = 7;
+      const sub = document.createElement("table");
+      const sh = document.createElement("thead");
+      const shr = document.createElement("tr");
+      [["Libro", false], ["Cantidad", true], ["Precio unitario", true], ["Subtotal", true]].forEach(([n, num]) => {
+        const th = document.createElement("th");
+        th.textContent = n;
+        if (num) th.className = "num";
+        shr.appendChild(th);
+      });
+      sh.appendChild(shr);
+      sub.appendChild(sh);
+      const sb = document.createElement("tbody");
+      detalles.forEach((d) => {
+        const r = document.createElement("tr");
+        [
+          [d.libro ? d.libro.titulo : "", false],
+          [d.cantidad, true],
+          [soles(d.precio_unitario), true],
+          [soles(d.cantidad * Number(d.precio_unitario)), true]
+        ].forEach(([val, num]) => {
+          const td = document.createElement("td");
+          td.textContent = val;
+          if (num) td.className = "num";
+          r.appendChild(td);
+        });
+        sb.appendChild(r);
+      });
+      sub.appendChild(sb);
+      tdd.appendChild(sub);
+      trd.appendChild(tdd);
+      tb.appendChild(trd);
+
+      btn.addEventListener("click", () => {
+        trd.hidden = !trd.hidden;
+        btn.textContent = trd.hidden ? "Ver detalle" : "Ocultar detalle";
+      });
+    });
+    t.appendChild(tb);
+    tabla.appendChild(t);
+  }
+
+  $("h-actualizar").addEventListener("click", cargarHistorial);
+
   // ---------- Inicio ----------
   pintarCarrito();
   cargarTabla("libro");
-  cargarListas().then(() => { pintarListasVenta(); pintarCategorias(); });
+  cargarListas().then(() => { pintarListasVenta(); pintarAgregar(); });
 </script>
 </body>
 </html>
